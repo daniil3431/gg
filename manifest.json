@@ -1,0 +1,20 @@
+{
+  "name": "Ангелина",
+  "short_name": "Ангелина",
+  "description": "Ваша компаньон-подруга с ИИ-чатом",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a1030",
+  "theme_color": "#0a1030",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

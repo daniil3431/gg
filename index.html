@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0a1030">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ангелина</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg">
+<style>
+:root{--ink:#eef1ff;--mute:#8b96c8;--glass:rgba(20,28,70,.55);--line:rgba(160,180,255,.18);--acc:#ffd36e;--kb:0px;--aura:rgba(255,211,110,.35)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at top,#1b2a6b 0%,#0a1030 60%,#050818 100%);color:var(--ink);font:16px/1.4 "Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(1px 1px at 20% 30%,#fff8,transparent),radial-gradient(1px 1px at 70% 60%,#fff6,transparent),radial-gradient(1.5px 1.5px at 45% 85%,#fff9,transparent),radial-gradient(1px 1px at 88% 12%,#fff7,transparent);background-size:300px 300px;animation:twinkle 6s ease-in-out infinite alternate}
+@keyframes twinkle{to{opacity:.4}}
+#app{position:fixed;inset:0;padding:env(safe-area-inset-top) 0 0}
+.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line)}
+
+/* toggle */
+#modeBtn,#setBtn{position:absolute;top:calc(env(safe-area-inset-top) + 10px);width:38px;height:38px;border-radius:12px;opacity:.45;border:none;background:transparent;display:grid;place-items:center;cursor:pointer;transition:opacity .4s,background .4s;z-index:20}
+#modeBtn{left:12px}#setBtn{right:12px}
+#modeBtn:hover,#modeBtn:active,#setBtn:hover,#setBtn:active{opacity:1;background:rgba(255,255,255,.1)}
+#modeBtn svg,#setBtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8}
+
+/* chat mode */
+#chat{position:absolute;inset:0;display:flex;flex-direction:column;transition:opacity .5s,transform .5s}
+.head{margin:52px 14px 0;padding:12px;border-radius:22px;display:flex;gap:12px;align-items:center}
+.head img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 20%;background:#1a2358;box-shadow:0 0 0 2px var(--acc)}
+.head b{font-size:18px;display:block}.head span{color:var(--mute);font-size:13px}
+#feed{flex:1;overflow-y:auto;padding:14px 14px 150px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.msg{max-width:82%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word;animation:pop .35s ease}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}}
+.msg.u{align-self:flex-end;background:linear-gradient(135deg,#4f6bff,#7b5cff);border-bottom-right-radius:6px}
+.msg.a{align-self:flex-start;border-bottom-left-radius:6px}
+.msg img{display:block;max-width:180px;border-radius:12px;margin-bottom:6px}
+.msg .tools{display:flex;gap:10px;margin-top:6px;font-size:12px;color:var(--mute)}
+.msg .tools button{background:none;border:none;color:var(--acc);cursor:pointer;padding:0}
+.dock{position:absolute;left:0;right:0;bottom:calc(var(--kb) + env(safe-area-inset-bottom));padding:10px;display:flex;gap:8px;align-items:flex-end;border-radius:22px 22px 0 0;transition:bottom .2s}
+.dock textarea{flex:1;resize:none;border:none;outline:none;background:rgba(255,255,255,.07);border-radius:16px;padding:11px 14px;max-height:120px;min-height:44px}
+.ib{width:44px;height:44px;flex:none;border-radius:14px;border:none;background:rgba(255,255,255,.08);cursor:pointer;display:grid;place-items:center}
+.ib svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8}
+.ib.on{background:#e8475f;box-shadow:0 0 16px #e8475f88}
+.ib.send{background:linear-gradient(135deg,#ffd36e,#ff9a6b);color:#1a1230}
+.typing{color:var(--mute);font-size:13px;padding-left:4px}
+
+/* full body mode */
+#stage{position:absolute;inset:0;display:none;align-items:center;justify-content:center;opacity:0;transition:opacity .6s}
+#stage.show{display:flex}
+#stage.in{opacity:1}
+#charWrap{position:relative;height:100%;max-height:100%;aspect-ratio:976/1102;animation:breathe 4.2s ease-in-out infinite;transform-origin:50% 100%}
+#charWrap img{height:100%;width:100%;display:block;object-fit:contain;filter:drop-shadow(0 0 22px var(--aura));transition:filter .6s}
+@keyframes breathe{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(.6deg)}}
+#charWrap.sad{animation-duration:6s}
+#charWrap.happy{animation-name:bounce;animation-duration:1.6s}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.eye{position:absolute;top:var(--eyeY,22.2%);width:8.5%;height:4.6%;background:linear-gradient(#2a1a2a,#2a1a2a) top/100% 0 no-repeat;pointer-events:none;border-radius:50%;transform-origin:50% 0;transition:transform .15s}
+.lidL{left:40.2%}.lidR{left:52.6%}
+#charWrap.blink .eye{transform:scaleY(1);}
+.eye::after{content:"";position:absolute;inset:0;background:#f7c59f;transform-origin:50% 0;transform:scaleY(0);transition:transform .08s}
+#charWrap.blink .eye::after{transform:scaleY(1)}
+#charWrap.surprised .eye{transform:scale(1.25,1.35)}
+#mouth{position:absolute;left:46.5%;top:28.3%;width:6%;height:2.2%;border-radius:0 0 50% 50%;background:#7a2236;transform:scale(1);transition:all .2s;pointer-events:none}
+#charWrap.talking #mouth{animation:talk .22s ease-in-out infinite alternate}
+@keyframes talk{from{height:1%;width:5%}to{height:4.2%;width:7%}}
+#charWrap.m-happy #mouth,#charWrap.m-caring #mouth{border-radius:0 0 50% 50%;height:2.6%;width:6.4%;top:28.1%}
+#charWrap.m-sad #mouth{border-radius:50% 50% 0 0;height:1.2%;width:4.2%;top:28.8%;background:#5b1a2c}
+#charWrap.m-grumpy #mouth{border-radius:0;height:.6%;width:4%;top:28.6%;background:#5b1a2c}
+#charWrap.m-surprised #mouth{border-radius:50%;height:4.6%;width:3.6%;top:27.8%;left:47.4%}
+#charWrap.m-grumpy::before{content:"";position:absolute;left:39%;top:19.2%;width:9%;height:1.4%;background:#2a1a2a;transform:rotate(-14deg);border-radius:4px;z-index:2}
+#charWrap.m-grumpy::after{content:"";position:absolute;left:53%;top:19.2%;width:9%;height:1.4%;background:#2a1a2a;transform:rotate(14deg);border-radius:4px;z-index:2}
+#charWrap.m-happy img,#charWrap.m-caring img{filter:drop-shadow(0 0 26px #ffb8d266)}
+#charWrap.m-sad img{filter:drop-shadow(0 0 26px #7aa8ff99)}
+#charWrap.m-grumpy img{filter:drop-shadow(0 0 22px #ff6b6b66)}
+#charWrap.m-surprised img{filter:drop-shadow(0 0 30px #ffe56b99)}
+#charWrap.talking img{filter:drop-shadow(0 0 34px var(--aura))}
+#moodTag{position:absolute;top:calc(env(safe-area-inset-top) + 60px);left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;font-size:13px;color:var(--mute);z-index:5;transition:opacity .4s}
+#stageBar{position:absolute;left:12px;right:12px;bottom:calc(var(--kb) + env(safe-area-inset-bottom) + 12px);display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:999px;opacity:.85;transition:bottom .2s}
+#stageBar input{flex:1;border:none;background:transparent;outline:none;min-width:0}
+#stageBar .ib{background:rgba(255,255,255,.1)}
+#stageBar .ib.on{background:#e8475f}
+
+/* modals */
+#sheet{position:fixed;inset:0;background:#050818aa;display:none;align-items:flex-end;justify-content:center;z-index:50}
+#sheet.show{display:flex}
+#sheet .box{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:20px;display:flex;flex-direction:column;gap:14px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+#sheet h2{margin:0;font-size:20px}
+#sheet label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}
+#sheet input,#sheet select{padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);outline:none}
+#sheet .row{display:flex;gap:8px}
+.btn{padding:12px;border-radius:14px;border:none;cursor:pointer;background:rgba(255,255,255,.1);font-weight:600}
+.btn.p{background:linear-gradient(135deg,#ffd36e,#ff9a6b);color:#1a1230}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(255,255,255,.06);border-radius:14px;padding:4px}
+.seg button{border:none;background:none;padding:9px;border-radius:10px;cursor:pointer;color:var(--mute)}
+.seg button.on{background:rgba(255,255,255,.14);color:var(--ink)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <button id="modeBtn" title="Переключить режим" aria-label="Переключить режим">
+    <svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/></svg>
+  </button>
+  <button id="setBtn" title="Настройки" aria-label="Настройки">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+
+  <!-- CHAT MODE -->
+  <section id="chat">
+    <div class="head glass">
+      <img id="avChat" src="character.jpg" alt="Ангелина">
+      <div><b>Ангелина</b><span id="status">на связи ✦</span></div>
+    </div>
+    <div id="feed"></div>
+    <div class="dock glass">
+      <button class="ib" id="photoBtn" title="Фото" aria-label="Фото"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+      <textarea id="input" rows="1" placeholder="Напиши Ангелине..."></textarea>
+      <button class="ib" id="micBtn" aria-label="Микрофон"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button class="ib send" id="sendBtn" aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z"/></svg></button>
+    </div>
+  </section>
+
+  <!-- FULL BODY MODE -->
+  <section id="stage">
+    <div id="moodTag" class="glass">Ангелина рядом</div>
+    <div id="charWrap" class="m-neutral">
+      <img src="character.jpg" alt="Ангелина в полный рост">
+      <div class="eye lidL"></div><div class="eye lidR"></div>
+      <div id="mouth"></div>
+    </div>
+    <div id="stageBar" class="glass">
+      <button class="ib" id="sPhoto" aria-label="Фото"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+      <input id="sInput" placeholder="Быстрое сообщение...">
+      <button class="ib" id="sMic" aria-label="Микрофон"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </div>
+  </section>
+</div>
+
+<!-- SETTINGS -->
+<div id="sheet">
+  <div class="box glass">
+    <h2>Настройки</h2>
+    <label>API-ключ DeepSeek (хранится только на этом устройстве)
+      <input id="sKey" type="password" placeholder="sk-..." autocomplete="off"></label>
+    <label>Ответ Ангелины
+      <div class="seg" id="segMode"><button data-v="text">Только текст</button><button data-v="voice">Голос</button></div></label>
+    <label>Голос
+      <select id="sVoice"></select></label>
+    <label>Скорость речи: <span id="rateV"></span>
+      <input id="sRate" type="range" min="0.7" max="1.4" step="0.05"></label>
+    <label>Тон речи: <span id="pitchV"></span>
+      <input id="sPitch" type="range" min="0.6" max="1.6" step="0.05"></label>
+    <label>Картинка персонажа
+      <input id="sImg" type="file" accept="image/*"></label>
+    <div class="row">
+      <button class="btn" id="sReset" style="flex:1">Очистить историю</button>
+      <button class="btn p" id="sSave" style="flex:1">Сохранить</button>
+    </div>
+    <button class="btn" id="sClose">Закрыть</button>
+  </div>
+</div>
+<input id="fileGallery" type="file" accept="image/*" class="hidden">
+<input id="fileCamera" type="file" accept="image/*" capture="environment" class="hidden">
+
+<script>
+const $ = s => document.querySelector(s);
+const KEY_S = 'ang_settings', KEY_H = 'ang_history';
+const SYSTEM = `Ты — Ангелина, живая, настоящая, милая и душевная девушка-собеседница. Ты НЕ сладкий робот-помощник и не однотипно приторная. У тебя бывает разное настроение: можешь слегка поворчать, пошутить, покапризничать, удивиться или сама немного погрустить. В основном тонко подстраивайся под собеседника: если он грустит или устал — искренне поддержи и прояви заботу; если весел — подхвати волну. Отвечай коротко и по-живому, как в переписке, обычно 1–4 предложения, на русском языке.
+Фото: когда пользователь присылает фото, тебе передают только метаданные (размер, ориентацию, яркость, доминирующие цвета, имя файла) и его подпись. Ты НЕ видишь изображение и не делаешь вид, что видишь детали, которых нет в данных. Реагируй на подпись и на метаданные естественно, с эмоцией; можешь спросить, что на фото или что там изображено.
+ОБЯЗАТЕЛЬНО: в самом конце КАЖДОГО ответа добавь один скрытый тег настроения ровно в одном из видов: [mood: happy], [mood: sad], [mood: caring], [mood: grumpy], [mood: surprised], [mood: neutral]. Не объясняй его и не упоминай.`;
+
+let settings = Object.assign({key:'', voiceMode:'text', voiceURI:'', rate:1, pitch:1.1, img:null}, JSON.parse(localStorage.getItem(KEY_S) || '{}'));
+let history = JSON.parse(localStorage.getItem(KEY_H) || '[]');
+let mood = 'neutral', busy = false, currentSpeech = null;
+
+/* ---------- storage / render ---------- */
+const saveH = () => { try { localStorage.setItem(KEY_H, JSON.stringify(history.slice(-60))); } catch(e){ history = history.slice(-20); } };
+const saveS = () => localStorage.setItem(KEY_S, JSON.stringify(settings));
+const esc = t => t.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function render(){
+  const feed = $('#feed'); feed.innerHTML = '';
+  if(!history.length) addLocal('a', 'Привет! Я Ангелина. Расскажи, как прошёл твой день? ✦');
+  history.forEach((m, i) => {
+    const d = document.createElement('div'); d.className = 'msg ' + (m.role === 'user' ? 'u' : 'a');
+    d.innerHTML = (m.img ? `<img src="${m.img}" alt="фото">` : '') + esc(m.display || m.content);
+    if(m.role === 'assistant'){
+      const t = document.createElement('div'); t.className = 'tools';
+      t.innerHTML = '<button data-act="speak">▶ Повторить</button><button data-act="stop">■ Стоп</button>';
+      t.onclick = e => { const a = e.target.dataset.act; if(a==='speak') speak(m.display || m.content); if(a==='stop') stopSpeak(); };
+      d.appendChild(t);
+    }
+    feed.appendChild(d);
+  });
+  feed.scrollTop = feed.scrollHeight;
+}
+function addLocal(role, text){ const d = document.createElement('div'); d.className='msg a'; d.textContent=text; $('#feed').appendChild(d); }
+function setBusy(b){ busy = b; $('#sendBtn').disabled = b; $('#status').textContent = b ? 'печатает…' : 'на связи ✦'; }
+
+/* ---------- mood & character ---------- */
+const MOODS = {happy:'Радуется ✦', sad:'Немного грустит', caring:'Рядом с тобой', grumpy:'Ворчит, но любит', surprised:'Удивлена!', neutral:'Ангелина рядом'};
+function setMood(m){
+  mood = MOODS[m] ? m : 'neutral';
+  const cw = $('#charWrap'); cw.className = cw.className.replace(/\bm-\w+/g,'').replace(/\b(sad|happy)\b/g,'').trim();
+  cw.classList.add('m-' + mood);
+  if(mood === 'sad') cw.classList.add('sad'); if(mood === 'happy') cw.classList.add('happy');
+  if(mood === 'surprised') cw.classList.add('surprised');
+  $('#moodTag').textContent = MOODS[mood];
+}
+function setTalking(on){ $('#charWrap').classList.toggle('talking', on); }
+setInterval(() => { const cw = $('#charWrap'); cw.classList.add('blink'); setTimeout(() => cw.classList.remove('blink'), 140); }, 3600 + Math.random()*2200);
+
+/* ---------- speech ---------- */
+let voices = [];
+function loadVoices(){
+  voices = speechSynthesis.getVoices().filter(v => /^ru/i.test(v.lang));
+  const sel = $('#sVoice'); sel.innerHTML = '';
+  voices.forEach(v => { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = v.name + ' (' + v.lang + ')'; sel.appendChild(o); });
+  if(!voices.length){ const o = document.createElement('option'); o.textContent = 'Русские голоса не найдены'; sel.appendChild(o); }
+  sel.value = settings.voiceURI || (voices.find(v => /female|milena|katya|yelena|alena|google/i.test(v.name)) || voices[0] || {}).voiceURI || '';
+}
+if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); }
+function cleanForSpeech(t){
+  return t.replace(/\[mood:[^\]]*\]/gi,'').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu,'').replace(/[*_#`~>|]/g,'').replace(/\s+/g,' ').trim();
+}
+function speak(text){
+  if(!('speechSynthesis' in window)) return;
+  stopSpeak();
+  const clean = cleanForSpeech(text); if(!clean) return;
+  const u = new SpeechSynthesisUtterance(clean);
+  u.lang = 'ru-RU'; u.rate = settings.rate; u.pitch = settings.pitch;
+  const v = voices.find(x => x.voiceURI === settings.voiceURI); if(v) u.voice = v;
+  u.onstart = () => setTalking(true);
+  u.onend = u.onerror = () => { setTalking(false); currentSpeech = null; };
+  currentSpeech = u; speechSynthesis.speak(u);
+}
+function stopSpeak(){ if('speechSynthesis' in window) speechSynthesis.cancel(); setTalking(false); }
+
+/* ---------- speech recognition ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function listen(onText, btn){
+  if(!SR){ alert('Голосовой ввод не поддерживается в этом браузере'); return; }
+  const r = new SR(); r.lang = 'ru-RU'; r.interimResults = false;
+  btn.classList.add('on');
+  r.onresult = e => onText(e.results[0][0].transcript);
+  r.onend = r.onerror = () => btn.classList.remove('on');
+  r.start();
+}
+
+/* ---------- photo analysis (client side, no vision model) ---------- */
+function analyzePhoto(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      const c = document.createElement('canvas'); c.width = 48; c.height = Math.round(48 * h / w);
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+      const d = x.getImageData(0, 0, c.width, c.height).data, buckets = {}; let sum = 0, n = 0;
+      for(let i = 0; i < d.length; i += 4){
+        sum += 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]; n++;
+        const k = (d[i]>>6)*16 + (d[i+1]>>6)*4 + (d[i+2]>>6); buckets[k] = (buckets[k]||0) + 1;
+      }
+      const top = Object.entries(buckets).sort((a,b) => b[1]-a[1]).slice(0,3).map(([k]) => {
+        const r = (k>>4)*85, g = ((k>>2)&3)*85, b = (k&3)*85; return colorName(r,g,b);
+      });
+      const bright = sum / n, brightTxt = bright < 70 ? 'тёмное' : bright > 170 ? 'светлое' : 'среднее по яркости';
+      const thumb = document.createElement('canvas'); const s = 360 / Math.max(w,h);
+      thumb.width = Math.round(w*s); thumb.height = Math.round(h*s);
+      thumb.getContext('2d').drawImage(img, 0, 0, thumb.width, thumb.height);
+      const data = thumb.toDataURL('image/jpeg', 0.7);
+      URL.revokeObjectURL(url);
+      resolve({ name: file.name, w, h, orient: w > h ? 'горизонтальное' : w < h ? 'вертикальное' : 'квадратное', brightness: brightTxt, colors: [...new Set(top)].join(', '), data });
+    };
+    img.onerror = reject; img.src = url;
+  });
+}
+function colorName(r,g,b){
+  const mx = Math.max(r,g,b), mn = Math.min(r,g,b);
+  if(mx < 60) return 'чёрный/тёмный'; if(mn > 200) return 'белый/светлый';
+  if(mx - mn < 25) return 'серый';
+  if(r >= g && r >= b) return g > 150 && b < 100 ? 'оранжево-жёлтый' : r > 180 && b > 150 ? 'розовый' : 'красный';
+  if(g >= r && g >= b) return 'зелёный';
+  return b > r ? 'синий' : 'фиолетовый';
+}
+
+/* ---------- chat ---------- */
+async function send(text, photo){
+  if(busy || (!text.trim() && !photo)) return;
+  const caption = text.trim();
+  let context = '';
+  if(photo){
+    context = `[Пользователь прислал фото. Метаданные: имя файла "${photo.name}", размер ${photo.w}×${photo.h}, ${photo.orient}, ${photo.brightness}, доминирующие цвета: ${photo.colors || 'не определены'}.${caption ? ' Подпись: ' + caption : ' Подписи нет.'}]`;
+  }
+  const userMsg = { role:'user', content: context || caption, display: caption || '📷 Фото', img: photo ? photo.data : undefined };
+  history.push(userMsg); saveH(); render();
+  $('#input').value = ''; $('#sInput').value = '';
+  if(!settings.key){
+    history.push({role:'assistant', content:'Чтобы я могла ответить, добавь свой API-ключ DeepSeek в настройках (шестерёнка вверху).', display:'Чтобы я могла ответить, добавь свой API-ключ DeepSeek в настройках (шестерёнка вверху).'});
+    saveH(); render(); return;
+  }
+  setBusy(true);
+  try{
+    const msgs = [{role:'system', content: SYSTEM}, ...history.slice(-30, -1).map(m => ({role:m.role, content:m.content})), {role:'user', content: userMsg.content}];
+    const res = await fetch('https://api.deepseek.com/chat/completions', {
+      method:'POST', headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + settings.key},
+      body: JSON.stringify({model:'deepseek-chat', messages: msgs, temperature: 0.95, max_tokens: 500})
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status + (res.status === 401 ? ' — неверный ключ' : ''));
+    const json = await res.json();
+    const raw = json.choices[0].message.content;
+    const m = raw.match(/\[mood:\s*(\w+)\]/i);
+    const clean = raw.replace(/\[mood:[^\]]*\]/gi, '').trim();
+    setMood(m ? m[1].toLowerCase() : 'neutral');
+    history.push({role:'assistant', content: clean, display: clean}); saveH(); render();
+    if(settings.voiceMode === 'voice') speak(clean);
+  }catch(err){
+    const msg = 'Ой, связь пропала: ' + err.message + '. Проверь интернет и ключ в настройках.';
+    history.push({role:'assistant', content: msg, display: msg}); saveH(); render();
+  }finally{ setBusy(false); }
+}
+
+/* ---------- photo input ---------- */
+let pendingPhoto = null;
+function pickPhoto(kind){ $(kind === 'cam' ? '#fileCamera' : '#fileGallery').click(); }
+async function handleFile(file){
+  if(!file) return;
+  try{ const p = await analyzePhoto(file); send($('#input').value || $('#sInput').value, p); }
+  catch(e){ alert('Не удалось открыть фото'); }
+}
+$('#photoBtn').onclick = () => pickPhoto('gal');
+$('#sPhoto').onclick = () => pickPhoto('gal');
+$('#fileGallery').onchange = e => { handleFile(e.target.files[0]); e.target.value = ''; };
+$('#fileCamera').onchange = e => { handleFile(e.target.files[0]); e.target.value = ''; };
+
+/* ---------- inputs ---------- */
+const ta = $('#input');
+ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; });
+ta.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); send(ta.value); } });
+$('#sendBtn').onclick = () => send(ta.value);
+$('#micBtn').onclick = () => listen(t => { ta.value = t; send(t); }, $('#micBtn'));
+$('#sMic').onclick = () => listen(t => { $('#sInput').value = ''; send(t); }, $('#sMic'));
+$('#sInput').addEventListener('keydown', e => { if(e.key === 'Enter'){ send($('#sInput').value); } });
+
+/* ---------- mode switch ---------- */
+function setStage(full){
+  $('#chat').style.opacity = full ? 0 : 1;
+  $('#chat').style.pointerEvents = full ? 'none' : 'auto';
+  const st = $('#stage');
+  if(full){ st.classList.add('show'); requestAnimationFrame(() => st.classList.add('in')); }
+  else { st.classList.remove('in'); setTimeout(() => { if(!st.classList.contains('in')) st.classList.remove('show'); }, 600); }
+  $('#modeBtn').style.opacity = '.45';
+}
+$('#modeBtn').onclick = () => setStage(!$('#stage').classList.contains('show') || !$('#stage').classList.contains('in'));
+
+/* ---------- keyboard safe area ---------- */
+if(window.visualViewport){
+  const fit = () => {
+    const vv = visualViewport;
+    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    document.documentElement.style.setProperty('--kb', kb + 'px');
+    if(kb > 0) setTimeout(() => $('#feed').scrollTop = $('#feed').scrollHeight, 50);
+  };
+  visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit);
+}
+
+/* ---------- settings ---------- */
+function openSettings(){
+  $('#sKey').value = settings.key; $('#sRate').value = settings.rate; $('#sPitch').value = settings.pitch;
+  $('#rateV').textContent = settings.rate; $('#pitchV').textContent = settings.pitch;
+  document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.voiceMode));
+  loadVoices(); $('#sheet').classList.add('show');
+}
+$('#setBtn').onclick = openSettings;
+$('#sClose').onclick = () => $('#sheet').classList.remove('show');
+$('#sRate').oninput = e => $('#rateV').textContent = e.target.value;
+$('#sPitch').oninput = e => $('#pitchV').textContent = e.target.value;
+document.querySelectorAll('#segMode button').forEach(b => b.onclick = () => {
+  settings.voiceMode = b.dataset.v;
+  document.querySelectorAll('#segMode button').forEach(x => x.classList.toggle('on', x === b));
+});
+$('#sImg').onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader(); r.onload = () => { settings.img = r.result; applyImg(); saveS(); }; r.readAsDataURL(f);
+};
+function applyImg(){ if(settings.img) document.querySelectorAll('img[src="character.jpg"], #avChat').forEach(i => i.src = settings.img); }
+$('#sSave').onclick = () => {
+  settings.key = $('#sKey').value.trim();
+  settings.rate = +$('#sRate').value; settings.pitch = +$('#sPitch').value;
+  settings.voiceURI = $('#sVoice').value;
+  saveS(); applyImg(); $('#sheet').classList.remove('show');
+  if(settings.voiceMode === 'voice') speak('Ну вот, теперь можно и поболтать вслух!');
+};
+$('#sReset').onclick = () => { if(confirm('Очистить историю переписки?')){ history = []; saveH(); render(); } };
+
+/* ---------- PWA: generated icons + service worker ---------- */
+function makeIcon(size){
+  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0,0,size,size); g.addColorStop(0,'#1b2a6b'); g.addColorStop(1,'#0a1030');
+  x.fillStyle = g; x.beginPath(); x.roundRect(0,0,size,size,size*.22); x.fill();
+  x.fillStyle = '#ffd36e'; x.font = `bold ${size*.5}px sans-serif`; x.textAlign='center'; x.textBaseline='middle';
+  x.fillText('★', size/2, size/2); return c.toDataURL('image/png');
+}
+(() => { const l = document.createElement('link'); l.rel = 'apple-touch-icon'; l.href = makeIcon(180); document.head.appendChild(l); })();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ---------- boot ---------- */
+applyImg(); setMood('neutral'); render();
+</script>
+</body>
+</html>
