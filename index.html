@@ -138,8 +138,17 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 <div id="sheet">
   <div class="box glass">
     <h2>Настройки</h2>
-    <label>API-ключ DeepSeek (хранится только на этом устройстве)
-      <input id="sKey" type="password" placeholder="sk-..." autocomplete="off"></label>
+    <label>API-ключ OpenRouter (хранится только на этом устройстве)
+      <input id="sKey" type="password" placeholder="sk-or-v1-..." autocomplete="off"></label>
+    <label>Модель (бесплатная: openrouter/free или любая модель с суффиксом :free)
+      <input id="sModel" list="modelList" placeholder="openrouter/free" autocomplete="off">
+      <datalist id="modelList">
+        <option value="openrouter/free">
+        <option value="deepseek/deepseek-chat-v3-0324:free">
+        <option value="meta-llama/llama-3.3-70b-instruct:free">
+        <option value="google/gemma-3-27b-it:free">
+        <option value="qwen/qwen3-next-80b-a3b-instruct:free">
+      </datalist></label>
     <label>Ответ Ангелины
       <div class="seg" id="segMode"><button data-v="text">Только текст</button><button data-v="voice">Голос</button></div></label>
     <label>Голос
@@ -187,7 +196,7 @@ const SYSTEM = `Ты — Ангелина. Ты молодая живая дев
 
 ОБЯЗАТЕЛЬНО: в самом конце КАЖДОГО ответа добавь ровно один скрытый тег настроения, один из: [mood: happy], [mood: sad], [mood: caring], [mood: grumpy], [mood: surprised], [mood: neutral]. Тег пиши только в самом конце, не объясняй его и не упоминай в тексте.`;
 
-let settings = Object.assign({key:'', voiceMode:'text', voiceURI:'', rate:1, pitch:1.1, img:null}, JSON.parse(localStorage.getItem(KEY_S) || '{}'));
+let settings = Object.assign({key:'', model:'openrouter/free', voiceMode:'text', voiceURI:'', rate:1, pitch:1.1, img:null}, JSON.parse(localStorage.getItem(KEY_S) || '{}'));
 let history = JSON.parse(localStorage.getItem(KEY_H) || '[]');
 let mood = 'neutral', busy = false, currentSpeech = null;
 const KEY_W = 'ang_words';
@@ -323,26 +332,36 @@ async function send(text, photo){
   history.push(userMsg); saveH(); render();
   $('#input').value = ''; $('#sInput').value = '';
   if(!settings.key){
-    history.push({role:'assistant', content:'Чтобы я могла ответить, добавь свой API-ключ DeepSeek в настройках (шестерёнка вверху).', display:'Чтобы я могла ответить, добавь свой API-ключ DeepSeek в настройках (шестерёнка вверху).'});
+    history.push({role:'assistant', content:'Чтобы я могла ответить, добавь свой API-ключ OpenRouter в настройках (шестерёнка вверху). Ключ бесплатный на openrouter.ai.', display:'Чтобы я могла ответить, добавь свой API-ключ OpenRouter в настройках (шестерёнка вверху). Ключ бесплатный на openrouter.ai.'});
     saveH(); render(); return;
   }
   setBusy(true);
   try{
     const msgs = [{role:'system', content: SYSTEM}, ...history.slice(-30, -1).map(m => ({role:m.role, content:m.content})), {role:'user', content: userMsg.content}];
-    const res = await fetch('https://api.deepseek.com/chat/completions', {
-      method:'POST', headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + settings.key},
-      body: JSON.stringify({model:'deepseek-chat', messages: msgs, temperature: 1.0, max_tokens: 400})
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'Authorization':'Bearer ' + settings.key,
+        'HTTP-Referer': location.origin || 'https://localhost',
+        'X-Title': 'Angelina App'
+      },
+      body: JSON.stringify({model: settings.model || 'openrouter/free', messages: msgs, temperature: 1.0, max_tokens: 400})
     });
-    if(!res.ok) throw new Error('HTTP ' + res.status + (res.status === 401 ? ' — неверный ключ' : ''));
+    if(!res.ok){
+      const hints = {401:' — неверный ключ', 402:' — нет кредитов для этой модели', 404:' — модель не найдена, выберите другую :free', 429:' — лимит бесплатных запросов, подождите минуту'};
+      throw new Error('HTTP ' + res.status + (hints[res.status] || ''));
+    }
     const json = await res.json();
-    const raw = json.choices[0].message.content;
+    const raw = (json.choices?.[0]?.message?.content || '').toString();
+    if(!raw.trim()) throw new Error('пустой ответ модели, попробуйте ещё раз');
     const m = raw.match(/\[mood:\s*(\w+)\]/i);
     const clean = raw.replace(/\[mood:[^\]]*\]/gi, '').trim();
     setMood(m ? m[1].toLowerCase() : 'neutral');
     history.push({role:'assistant', content: clean, display: clean}); addWords('assistant', clean); saveH(); render();
     if(settings.voiceMode === 'voice') speak(clean);
   }catch(err){
-    const msg = 'Ой, связь пропала: ' + err.message + '. Проверь интернет и ключ в настройках.';
+    const msg = 'Ой, связь пропала: ' + err.message + '. Проверь интернет, ключ и модель в настройках.';
     history.push({role:'assistant', content: msg, display: msg}); saveH(); render();
   }finally{ setBusy(false); }
 }
@@ -393,7 +412,7 @@ if(window.visualViewport){
 
 /* ---------- settings ---------- */
 function openSettings(){
-  $('#sKey').value = settings.key; $('#sRate').value = settings.rate; $('#sPitch').value = settings.pitch;
+  $('#sKey').value = settings.key; $('#sModel').value = settings.model || 'openrouter/free'; $('#sRate').value = settings.rate; $('#sPitch').value = settings.pitch;
   $('#rateV').textContent = settings.rate; $('#pitchV').textContent = settings.pitch;
   document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.voiceMode));
   loadVoices(); renderWords(); $('#sheet').classList.add('show');
@@ -413,6 +432,7 @@ $('#sImg').onchange = e => {
 function applyImg(){ if(settings.img) document.querySelectorAll('img[src="character.jpg"], #avChat').forEach(i => i.src = settings.img); }
 $('#sSave').onclick = () => {
   settings.key = $('#sKey').value.trim();
+  settings.model = $('#sModel').value.trim() || 'openrouter/free';
   settings.rate = +$('#sRate').value; settings.pitch = +$('#sPitch').value;
   settings.voiceURI = $('#sVoice').value;
   saveS(); applyImg(); $('#sheet').classList.remove('show');
