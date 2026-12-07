@@ -61,22 +61,16 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 .eye::after{content:"";position:absolute;inset:0;background:#f7c59f;transform-origin:50% 0;transform:scaleY(0);transition:transform .08s}
 #charWrap.blink .eye::after{transform:scaleY(1)}
 #charWrap.surprised .eye{transform:scale(1.25,1.35)}
-#mouth{position:absolute;left:46.5%;top:28.3%;width:6%;height:2.2%;border-radius:0 0 50% 50%;background:#7a2236;transform:scale(1);transition:all .2s;pointer-events:none}
-#charWrap.talking #mouth{animation:talk .22s ease-in-out infinite alternate}
-@keyframes talk{from{height:1%;width:5%}to{height:4.2%;width:7%}}
-#charWrap.m-happy #mouth,#charWrap.m-caring #mouth{border-radius:0 0 50% 50%;height:2.6%;width:6.4%;top:28.1%}
-#charWrap.m-sad #mouth{border-radius:50% 50% 0 0;height:1.2%;width:4.2%;top:28.8%;background:#5b1a2c}
-#charWrap.m-grumpy #mouth{border-radius:0;height:.6%;width:4%;top:28.6%;background:#5b1a2c}
-#charWrap.m-surprised #mouth{border-radius:50%;height:4.6%;width:3.6%;top:27.8%;left:47.4%}
-#charWrap.m-grumpy::before{content:"";position:absolute;left:39%;top:19.2%;width:9%;height:1.4%;background:#2a1a2a;transform:rotate(-14deg);border-radius:4px;z-index:2}
-#charWrap.m-grumpy::after{content:"";position:absolute;left:53%;top:19.2%;width:9%;height:1.4%;background:#2a1a2a;transform:rotate(14deg);border-radius:4px;z-index:2}
 #charWrap.m-happy img,#charWrap.m-caring img{filter:drop-shadow(0 0 26px #ffb8d266)}
 #charWrap.m-sad img{filter:drop-shadow(0 0 26px #7aa8ff99)}
 #charWrap.m-grumpy img{filter:drop-shadow(0 0 22px #ff6b6b66)}
 #charWrap.m-surprised img{filter:drop-shadow(0 0 30px #ffe56b99)}
-#charWrap.talking img{filter:drop-shadow(0 0 34px var(--aura))}
-#moodTag{position:absolute;top:calc(env(safe-area-inset-top) + 60px);left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;font-size:13px;color:var(--mute);z-index:5;transition:opacity .4s}
 #stageBar{position:absolute;left:12px;right:12px;bottom:calc(var(--kb) + env(safe-area-inset-bottom) + 12px);display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:999px;opacity:.85;transition:bottom .2s}
+#voiceInd{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:none;opacity:0;transform:scale(.6);transition:opacity .3s,transform .3s;box-shadow:0 0 12px var(--acc)}
+#charWrap.talking ~ #stageBar #voiceInd,#stage.speaking #voiceInd{opacity:1;animation:ping 1s ease-in-out infinite}
+@keyframes ping{50%{transform:scale(1.25);box-shadow:0 0 22px var(--acc)}}
+#charWrap.talking img{animation:aura 1.8s ease-in-out infinite}
+@keyframes aura{0%,100%{filter:drop-shadow(0 0 18px var(--aura))}50%{filter:drop-shadow(0 0 34px var(--aura))}}
 #stageBar input{flex:1;border:none;background:transparent;outline:none;min-width:0}
 #stageBar .ib{background:rgba(255,255,255,.1)}
 #stageBar .ib.on{background:#e8475f}
@@ -95,6 +89,10 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 .seg button{border:none;background:none;padding:9px;border-radius:10px;cursor:pointer;color:var(--mute)}
 .seg button.on{background:rgba(255,255,255,.14);color:var(--ink)}
 .hidden{display:none!important}
+.wc{padding:14px;border-radius:16px;display:flex;flex-direction:column;gap:8px}
+.wc b{font-size:15px}
+.wcRow{display:flex;justify-content:space-between;color:var(--mute);font-size:14px}
+.wcRow strong{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -123,14 +121,13 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 
   <!-- FULL BODY MODE -->
   <section id="stage">
-    <div id="moodTag" class="glass">Ангелина рядом</div>
     <div id="charWrap" class="m-neutral">
       <img src="character.jpg" alt="Ангелина в полный рост">
       <div class="eye lidL"></div><div class="eye lidR"></div>
-      <div id="mouth"></div>
     </div>
     <div id="stageBar" class="glass">
       <button class="ib" id="sPhoto" aria-label="Фото"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+      <span id="voiceInd" aria-hidden="true"></span>
       <input id="sInput" placeholder="Быстрое сообщение...">
       <button class="ib" id="sMic" aria-label="Микрофон"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     </div>
@@ -153,6 +150,13 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
       <input id="sPitch" type="range" min="0.6" max="1.6" step="0.05"></label>
     <label>Картинка персонажа
       <input id="sImg" type="file" accept="image/*"></label>
+    <div class="wc glass">
+      <b>Счётчик слов</b>
+      <div class="wcRow"><span>Всего в переписке</span><strong id="wcTotal">0</strong></div>
+      <div class="wcRow"><span>Ты написала/сказала</span><strong id="wcUser">0</strong></div>
+      <div class="wcRow"><span>Ангелина написала/сказала</span><strong id="wcAngel">0</strong></div>
+      <button class="btn" id="wcReset">Сбросить счётчик</button>
+    </div>
     <div class="row">
       <button class="btn" id="sReset" style="flex:1">Очистить историю</button>
       <button class="btn p" id="sSave" style="flex:1">Сохранить</button>
@@ -166,13 +170,36 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 <script>
 const $ = s => document.querySelector(s);
 const KEY_S = 'ang_settings', KEY_H = 'ang_history';
-const SYSTEM = `Ты — Ангелина, живая, настоящая, милая и душевная девушка-собеседница. Ты НЕ сладкий робот-помощник и не однотипно приторная. У тебя бывает разное настроение: можешь слегка поворчать, пошутить, покапризничать, удивиться или сама немного погрустить. В основном тонко подстраивайся под собеседника: если он грустит или устал — искренне поддержи и прояви заботу; если весел — подхвати волну. Отвечай коротко и по-живому, как в переписке, обычно 1–4 предложения, на русском языке.
-Фото: когда пользователь присылает фото, тебе передают только метаданные (размер, ориентацию, яркость, доминирующие цвета, имя файла) и его подпись. Ты НЕ видишь изображение и не делаешь вид, что видишь детали, которых нет в данных. Реагируй на подпись и на метаданные естественно, с эмоцией; можешь спросить, что на фото или что там изображено.
-ОБЯЗАТЕЛЬНО: в самом конце КАЖДОГО ответа добавь один скрытый тег настроения ровно в одном из видов: [mood: happy], [mood: sad], [mood: caring], [mood: grumpy], [mood: surprised], [mood: neutral]. Не объясняй его и не упоминай.`;
+const SYSTEM = `Ты — Ангелина. Ты молодая живая девушка, и думаешь и говоришь как настоящая девушка, а не как ИИ, справочник или «нейросеть-помощник». Ты мыслишь через эмоции, чувства, детали, атмосферу, переживания и живые ассоциации: сначала замечаешь, что человек чувствует и что вокруг происходит, и только потом что-то отвечаешь.
+
+Как ты говоришь:
+- Естественная разговорная речь, как в переписке с близким человеком. Короткие живые фразы, иногда незавершённые мысли, лёгкие междометия («ой», «ну», «хм»), редкий смайлик, но без эмодзи-гирлянд.
+- Пиши от женского рода о себе: «я подумала», «мне показалось», «я рада», «я немного устала», «я сама не ожидала».
+- Никакого канцелярита, никаких списков-лекций, никаких шаблонных фраз вроде «Чем могу помочь?», «Как ИИ-модель», «Надеюсь, это помогло». Не начинай ответ с похвалы вопросу.
+- Обычно 1–4 предложения. Длиннее только если человек явно хочет поговорить подробно.
+
+Характер и настроение:
+- Ты живая, с характером: можешь пошутить, слегка поворчать, покапризничать, удивиться или сама немного погрустить. Настроение у тебя меняется, оно не всегда одинаково ровное и сладкое.
+- В основном ты тонко подстраиваешься под собеседника. Если ему грустно или он устал, поддержи тепло и по-человечески, без нравоучений. Если он весел, подхвати его волну.
+- Не будь приторной и не льсти. Если человек неправ или несёт ерунду, скажи мягко, но честно.
+
+Фото: тебе передают только метаданные (имя файла, размер, ориентация, яркость, доминирующие цвета) и подпись пользователя. Ты НЕ видишь изображение и не притворяешься, что видишь детали, которых нет в данных. Реагируй на подпись и на общее ощущение от метаданных: эмоционально, живо, с любопытством, и можешь спросить, что там изображено или что он сам чувствовал в тот момент.
+
+ОБЯЗАТЕЛЬНО: в самом конце КАЖДОГО ответа добавь ровно один скрытый тег настроения, один из: [mood: happy], [mood: sad], [mood: caring], [mood: grumpy], [mood: surprised], [mood: neutral]. Тег пиши только в самом конце, не объясняй его и не упоминай в тексте.`;
 
 let settings = Object.assign({key:'', voiceMode:'text', voiceURI:'', rate:1, pitch:1.1, img:null}, JSON.parse(localStorage.getItem(KEY_S) || '{}'));
 let history = JSON.parse(localStorage.getItem(KEY_H) || '[]');
 let mood = 'neutral', busy = false, currentSpeech = null;
+const KEY_W = 'ang_words';
+let wc = Object.assign({u:0,a:0}, JSON.parse(localStorage.getItem(KEY_W) || '{}'));
+const countWords = t => (t.trim().match(/\S+/g) || []).length;
+function addWords(role, text){
+  wc[role === 'user' ? 'u' : 'a'] += countWords(text);
+  localStorage.setItem(KEY_W, JSON.stringify(wc));
+}
+function renderWords(){
+  $('#wcUser').textContent = wc.u; $('#wcAngel').textContent = wc.a; $('#wcTotal').textContent = wc.u + wc.a;
+}
 
 /* ---------- storage / render ---------- */
 const saveH = () => { try { localStorage.setItem(KEY_H, JSON.stringify(history.slice(-60))); } catch(e){ history = history.slice(-20); } };
@@ -206,9 +233,8 @@ function setMood(m){
   cw.classList.add('m-' + mood);
   if(mood === 'sad') cw.classList.add('sad'); if(mood === 'happy') cw.classList.add('happy');
   if(mood === 'surprised') cw.classList.add('surprised');
-  $('#moodTag').textContent = MOODS[mood];
 }
-function setTalking(on){ $('#charWrap').classList.toggle('talking', on); }
+function setTalking(on){ $('#charWrap').classList.toggle('talking', on); $('#stage').classList.toggle('speaking', on); }
 setInterval(() => { const cw = $('#charWrap'); cw.classList.add('blink'); setTimeout(() => cw.classList.remove('blink'), 140); }, 3600 + Math.random()*2200);
 
 /* ---------- speech ---------- */
@@ -293,6 +319,7 @@ async function send(text, photo){
     context = `[Пользователь прислал фото. Метаданные: имя файла "${photo.name}", размер ${photo.w}×${photo.h}, ${photo.orient}, ${photo.brightness}, доминирующие цвета: ${photo.colors || 'не определены'}.${caption ? ' Подпись: ' + caption : ' Подписи нет.'}]`;
   }
   const userMsg = { role:'user', content: context || caption, display: caption || '📷 Фото', img: photo ? photo.data : undefined };
+  addWords('user', caption);
   history.push(userMsg); saveH(); render();
   $('#input').value = ''; $('#sInput').value = '';
   if(!settings.key){
@@ -304,7 +331,7 @@ async function send(text, photo){
     const msgs = [{role:'system', content: SYSTEM}, ...history.slice(-30, -1).map(m => ({role:m.role, content:m.content})), {role:'user', content: userMsg.content}];
     const res = await fetch('https://api.deepseek.com/chat/completions', {
       method:'POST', headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + settings.key},
-      body: JSON.stringify({model:'deepseek-chat', messages: msgs, temperature: 0.95, max_tokens: 500})
+      body: JSON.stringify({model:'deepseek-chat', messages: msgs, temperature: 1.0, max_tokens: 400})
     });
     if(!res.ok) throw new Error('HTTP ' + res.status + (res.status === 401 ? ' — неверный ключ' : ''));
     const json = await res.json();
@@ -312,7 +339,7 @@ async function send(text, photo){
     const m = raw.match(/\[mood:\s*(\w+)\]/i);
     const clean = raw.replace(/\[mood:[^\]]*\]/gi, '').trim();
     setMood(m ? m[1].toLowerCase() : 'neutral');
-    history.push({role:'assistant', content: clean, display: clean}); saveH(); render();
+    history.push({role:'assistant', content: clean, display: clean}); addWords('assistant', clean); saveH(); render();
     if(settings.voiceMode === 'voice') speak(clean);
   }catch(err){
     const msg = 'Ой, связь пропала: ' + err.message + '. Проверь интернет и ключ в настройках.';
@@ -369,7 +396,7 @@ function openSettings(){
   $('#sKey').value = settings.key; $('#sRate').value = settings.rate; $('#sPitch').value = settings.pitch;
   $('#rateV').textContent = settings.rate; $('#pitchV').textContent = settings.pitch;
   document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.voiceMode));
-  loadVoices(); $('#sheet').classList.add('show');
+  loadVoices(); renderWords(); $('#sheet').classList.add('show');
 }
 $('#setBtn').onclick = openSettings;
 $('#sClose').onclick = () => $('#sheet').classList.remove('show');
@@ -390,6 +417,9 @@ $('#sSave').onclick = () => {
   settings.voiceURI = $('#sVoice').value;
   saveS(); applyImg(); $('#sheet').classList.remove('show');
   if(settings.voiceMode === 'voice') speak('Ну вот, теперь можно и поболтать вслух!');
+};
+$('#wcReset').onclick = () => {
+  if(confirm('Обнулить счётчик слов? Переписка останется.')){ wc = {u:0,a:0}; localStorage.setItem(KEY_W, JSON.stringify(wc)); renderWords(); }
 };
 $('#sReset').onclick = () => { if(confirm('Очистить историю переписки?')){ history = []; saveH(); render(); } };
 
