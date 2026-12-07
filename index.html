@@ -138,11 +138,18 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 <div id="sheet">
   <div class="box glass">
     <h2>Настройки</h2>
-    <label>API-ключ OpenRouter (хранится только на этом устройстве)
-      <input id="sKey" type="password" placeholder="sk-or-v1-..." autocomplete="off"></label>
+    <label>Провайдер ИИ
+      <select id="sProv">
+        <option value="gemini">Google Gemini (ключ AIza..., бесплатный)</option>
+        <option value="openrouter">OpenRouter (ключ sk-or-v1-...)</option>
+      </select></label>
+    <label>API-ключ выбранного провайдера (хранится только на этом устройстве)
+      <input id="sKey" type="password" placeholder="AIza..." autocomplete="off"></label>
     <label>Модель (бесплатная: openrouter/free или любая модель с суффиксом :free)
       <input id="sModel" list="modelList" placeholder="openrouter/free" autocomplete="off">
       <datalist id="modelList">
+        <option value="gemini-2.5-flash">
+        <option value="gemini-2.5-flash-lite">
         <option value="openrouter/free">
         <option value="deepseek/deepseek-chat-v3-0324:free">
         <option value="meta-llama/llama-3.3-70b-instruct:free">
@@ -179,6 +186,10 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 <script>
 const $ = s => document.querySelector(s);
 const KEY_S = 'ang_settings', KEY_H = 'ang_history';
+const PROVIDERS = {
+  openrouter: {url:'https://openrouter.ai/api/v1/chat/completions', model:'openrouter/free', placeholder:'sk-or-v1-...'},
+  gemini: {url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model:'gemini-2.5-flash', placeholder:'AIza...'}
+};
 const SYSTEM = `Ты — Ангелина. Ты молодая живая девушка, и думаешь и говоришь как настоящая девушка, а не как ИИ, справочник или «нейросеть-помощник». Ты мыслишь через эмоции, чувства, детали, атмосферу, переживания и живые ассоциации: сначала замечаешь, что человек чувствует и что вокруг происходит, и только потом что-то отвечаешь.
 
 Как ты говоришь:
@@ -196,7 +207,7 @@ const SYSTEM = `Ты — Ангелина. Ты молодая живая дев
 
 ОБЯЗАТЕЛЬНО: в самом конце КАЖДОГО ответа добавь ровно один скрытый тег настроения, один из: [mood: happy], [mood: sad], [mood: caring], [mood: grumpy], [mood: surprised], [mood: neutral]. Тег пиши только в самом конце, не объясняй его и не упоминай в тексте.`;
 
-let settings = Object.assign({key:'', model:'openrouter/free', voiceMode:'text', voiceURI:'', rate:1, pitch:1.1, img:null}, JSON.parse(localStorage.getItem(KEY_S) || '{}'));
+let settings = Object.assign({key:'', provider:'openrouter', model:'openrouter/free', voiceMode:'text', voiceURI:'', rate:1, pitch:1.1, img:null}, JSON.parse(localStorage.getItem(KEY_S) || '{}'));
 let history = JSON.parse(localStorage.getItem(KEY_H) || '[]');
 let mood = 'neutral', busy = false, currentSpeech = null;
 const KEY_W = 'ang_words';
@@ -332,24 +343,21 @@ async function send(text, photo){
   history.push(userMsg); saveH(); render();
   $('#input').value = ''; $('#sInput').value = '';
   if(!settings.key){
-    history.push({role:'assistant', content:'Чтобы я могла ответить, добавь свой API-ключ OpenRouter в настройках (шестерёнка вверху). Ключ бесплатный на openrouter.ai.', display:'Чтобы я могла ответить, добавь свой API-ключ OpenRouter в настройках (шестерёнка вверху). Ключ бесплатный на openrouter.ai.'});
+    history.push({role:'assistant', content:'Чтобы я могла ответить, добавь API-ключ в настройках (шестерёнка вверху). Gemini-ключ бесплатен в Google AI Studio.', display:'Чтобы я могла ответить, добавь API-ключ в настройках (шестерёнка вверху). Gemini-ключ бесплатен в Google AI Studio.'});
     saveH(); render(); return;
   }
   setBusy(true);
   try{
     const msgs = [{role:'system', content: SYSTEM}, ...history.slice(-30, -1).map(m => ({role:m.role, content:m.content})), {role:'user', content: userMsg.content}];
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json',
-        'Authorization':'Bearer ' + settings.key,
-        'HTTP-Referer': location.origin || 'https://localhost',
-        'X-Title': 'Angelina App'
-      },
-      body: JSON.stringify({model: settings.model || 'openrouter/free', messages: msgs, temperature: 1.0, max_tokens: 400})
+    const P = PROVIDERS[settings.provider || 'openrouter'];
+    const headers = {'Content-Type':'application/json', 'Authorization':'Bearer ' + settings.key};
+    if(settings.provider !== 'gemini'){ headers['HTTP-Referer'] = location.origin || 'https://localhost'; headers['X-Title'] = 'Angelina App'; }
+    const res = await fetch(P.url, {
+      method:'POST', headers,
+      body: JSON.stringify({model: settings.model || P.model, messages: msgs, temperature: 1.0, max_tokens: 400})
     });
     if(!res.ok){
-      const hints = {401:' — неверный ключ', 402:' — нет кредитов для этой модели', 404:' — модель не найдена, выберите другую :free', 429:' — лимит бесплатных запросов, подождите минуту'};
+      const hints = {400:' — неверный запрос или модель', 401:' — неверный ключ', 402:' — нет кредитов для этой модели', 403:' — доступ запрещён для этого ключа или региона', 404:' — модель не найдена', 429:' — лимит бесплатных запросов, подождите минуту'};
       throw new Error('HTTP ' + res.status + (hints[res.status] || ''));
     }
     const json = await res.json();
@@ -412,12 +420,19 @@ if(window.visualViewport){
 
 /* ---------- settings ---------- */
 function openSettings(){
-  $('#sKey').value = settings.key; $('#sModel').value = settings.model || 'openrouter/free'; $('#sRate').value = settings.rate; $('#sPitch').value = settings.pitch;
+  const pv = settings.provider || 'openrouter';
+  $('#sProv').value = pv; $('#sKey').value = settings.key; $('#sKey').placeholder = PROVIDERS[pv].placeholder;
+  $('#sModel').value = settings.model || PROVIDERS[pv].model; $('#sRate').value = settings.rate; $('#sPitch').value = settings.pitch;
   $('#rateV').textContent = settings.rate; $('#pitchV').textContent = settings.pitch;
   document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.voiceMode));
   loadVoices(); renderWords(); $('#sheet').classList.add('show');
 }
 $('#setBtn').onclick = openSettings;
+$('#sProv').onchange = e => {
+  const pv = e.target.value, known = Object.values(PROVIDERS).map(x => x.model);
+  $('#sKey').placeholder = PROVIDERS[pv].placeholder;
+  if(!$('#sModel').value.trim() || known.includes($('#sModel').value.trim())) $('#sModel').value = PROVIDERS[pv].model;
+};
 $('#sClose').onclick = () => $('#sheet').classList.remove('show');
 $('#sRate').oninput = e => $('#rateV').textContent = e.target.value;
 $('#sPitch').oninput = e => $('#pitchV').textContent = e.target.value;
@@ -432,7 +447,8 @@ $('#sImg').onchange = e => {
 function applyImg(){ if(settings.img) document.querySelectorAll('img[src="character.jpg"], #avChat').forEach(i => i.src = settings.img); }
 $('#sSave').onclick = () => {
   settings.key = $('#sKey').value.trim();
-  settings.model = $('#sModel').value.trim() || 'openrouter/free';
+  settings.provider = $('#sProv').value;
+  settings.model = $('#sModel').value.trim() || PROVIDERS[settings.provider].model;
   settings.rate = +$('#sRate').value; settings.pitch = +$('#sPitch').value;
   settings.voiceURI = $('#sVoice').value;
   saveS(); applyImg(); $('#sheet').classList.remove('show');
