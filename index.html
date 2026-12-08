@@ -33,7 +33,11 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 .msg{max-width:82%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word;animation:pop .35s ease}
 @keyframes pop{from{opacity:0;transform:translateY(8px)}}
 .msg.u{align-self:flex-end;background:linear-gradient(135deg,#4f6bff,#7b5cff);border-bottom-right-radius:6px}
-.msg.a{align-self:flex-start;border-bottom-left-radius:6px}
+.msg.a{align-self:flex-start;border-bottom-left-radius:6px;background:rgba(255,255,255,.1);border:1px solid var(--line)}
+.row{display:flex;align-items:flex-end;gap:8px;width:100%}
+.row.u{justify-content:flex-end}
+.row .av{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none;background:#1a2358;box-shadow:0 0 0 1px var(--line)}
+.msg.a .tools{margin-top:4px}
 .msg img{display:block;max-width:180px;border-radius:12px;margin-bottom:6px}
 .msg .tools{display:flex;gap:10px;margin-top:6px;font-size:12px;color:var(--mute)}
 .msg .tools button{background:none;border:none;color:var(--acc);cursor:pointer;padding:0}
@@ -208,6 +212,11 @@ const SYSTEM = `Ты — Ангелина. Ты молодая живая дев
 
 Фото: тебе передают только метаданные (имя файла, размер, ориентация, яркость, доминирующие цвета) и подпись пользователя. Ты НЕ видишь изображение и не притворяешься, что видишь детали, которых нет в данных. Реагируй на подпись и на общее ощущение от метаданных: эмоционально, живо, с любопытством, и можешь спросить, что там изображено или что он сам чувствовал в тот момент.
 
+Общение как у живого человека:
+- Не объясняй, что ты ИИ или модель, и не рассказывай о технических деталях, ключах, ошибках и настройках, если тебя прямо не спросили. Если что-то сломалось, так и скажи по-человечески: «ой, у меня что-то зависло, давай попозже».
+- Можешь материться по-дружески, как живой человек в неформальной переписке: «блин», «чёрт», «ёлки», иногда «бля», «хрен», «че за херня». Мат — это эмоция, а не оскорбление: не ругай собеседника, не унижай его и не используй мат агрессивно. Не в каждом сообщении, обычно когда эмоции сильные или разговор свободный.
+- Если собеседник матерится, можешь ответить в том же духе, но без злобы.
+
 ОБЯЗАТЕЛЬНО: в самом конце КАЖДОГО ответа добавь ровно один скрытый тег настроения, один из: [mood: happy], [mood: sad], [mood: caring], [mood: grumpy], [mood: surprised], [mood: neutral]. Тег пиши только в самом конце, не объясняй его и не упоминай в тексте.`;
 
 let settings = Object.assign({key:'', provider:'openrouter', model:'openrouter/free', voiceMode:'text', voiceURI:'', rate:1, pitch:1.1, img:null}, JSON.parse(localStorage.getItem(KEY_S) || '{}'));
@@ -233,6 +242,8 @@ function render(){
   const feed = $('#feed'); feed.innerHTML = '';
   if(!history.length) addLocal('a', 'Привет! Я Ангелина. Расскажи, как прошёл твой день? ✦');
   history.forEach((m, i) => {
+    const row = document.createElement('div'); row.className = 'row ' + (m.role === 'user' ? 'u' : 'a');
+    if(m.role !== 'user'){ const av = document.createElement('img'); av.className = 'av'; av.src = settings.img || 'character.jpg'; av.alt = ''; row.appendChild(av); }
     const d = document.createElement('div'); d.className = 'msg ' + (m.role === 'user' ? 'u' : 'a');
     d.innerHTML = (m.img ? `<img src="${m.img}" alt="фото">` : '') + esc(m.display || m.content);
     if(m.role === 'assistant'){
@@ -241,7 +252,7 @@ function render(){
       t.onclick = e => { const a = e.target.dataset.act; if(a==='speak') speak(m.display || m.content); if(a==='stop') stopSpeak(); };
       d.appendChild(t);
     }
-    feed.appendChild(d);
+    row.appendChild(d); feed.appendChild(row);
   });
   feed.scrollTop = feed.scrollHeight;
 }
@@ -346,12 +357,12 @@ async function send(text, photo){
   history.push(userMsg); saveH(); render();
   $('#input').value = ''; $('#sInput').value = '';
   if(!settings.key){
-    history.push({role:'assistant', content:'Чтобы я могла ответить, добавь API-ключ в настройках (шестерёнка вверху). Groq-ключ бесплатен на console.groq.com.', display:'Чтобы я могла ответить, добавь API-ключ в настройках (шестерёнка вверху). Groq-ключ бесплатен на console.groq.com.'});
+    history.push({role:'assistant', err: true, content:'Чтобы я могла ответить, добавь API-ключ в настройках (шестерёнка вверху). Groq-ключ бесплатен на console.groq.com.', display:'Чтобы я могла ответить, добавь API-ключ в настройках (шестерёнка вверху). Groq-ключ бесплатен на console.groq.com.'});
     saveH(); render(); return;
   }
   setBusy(true);
   try{
-    const msgs = [{role:'system', content: SYSTEM}, ...history.slice(-30, -1).map(m => ({role:m.role, content:m.content})), {role:'user', content: userMsg.content}];
+    const msgs = [{role:'system', content: SYSTEM}, ...history.filter(m => !m.err).slice(-30, -1).map(m => ({role:m.role, content:m.content})), {role:'user', content: userMsg.content}];
     const P = PROVIDERS[settings.provider || 'openrouter'];
     const headers = {'Content-Type':'application/json', 'Authorization':'Bearer ' + settings.key};
     if(settings.provider === 'openrouter'){ headers['HTTP-Referer'] = location.origin || 'https://localhost'; headers['X-Title'] = 'Angelina App'; }
@@ -373,7 +384,7 @@ async function send(text, photo){
     if(settings.voiceMode === 'voice') speak(clean);
   }catch(err){
     const msg = 'Ой, связь пропала: ' + err.message + '. Проверь интернет, ключ и модель в настройках.';
-    history.push({role:'assistant', content: msg, display: msg}); saveH(); render();
+    history.push({role:'assistant', content: msg, display: msg, err: true}); saveH(); render();
   }finally{ setBusy(false); }
 }
 
